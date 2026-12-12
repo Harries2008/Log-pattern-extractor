@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log &amp; Text Pattern Extractor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-brand">
+        <span class="brand-badge" aria-hidden="true">{ }</span>
+        <div>
+          <h1 class="app-title">Log &amp; Text Pattern Extractor</h1>
+          <p class="app-subtitle">Line-by-line regex extraction, live preview, and structured export</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="theme-toggle" class="btn btn-secondary" type="button" aria-label="Toggle light or dark theme">
+          <span id="theme-toggle-label">Light Mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-grid">
+      <!-- Left Column: Input, Regex, Breakdown -->
+      <section class="column-left">
+        <!-- (1) Input Panel -->
+        <section id="input-panel" class="panel" aria-labelledby="input-panel-title">
+          <div class="panel-header">
+            <h2 id="input-panel-title" class="panel-title">Input Text / Logs</h2>
+            <div class="panel-controls">
+              <label for="preset-select" class="sr-only">Load Preset</label>
+              <select id="preset-select" class="select-input">
+                <option value="">Presets...</option>
+              </select>
+              <input id="file-input" type="file" accept=".log,.txt,.csv" hidden>
+              <button id="upload-file-btn" class="btn btn-secondary btn-sm" type="button">Upload</button>
+              <button id="clear-input-btn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="textarea-with-gutter">
+              <pre id="input-gutter" class="line-gutter" aria-hidden="true">1</pre>
+              <textarea
+                id="raw-input"
+                class="code-textarea"
+                rows="8"
+                spellcheck="false"
+                placeholder="Paste logs or text here, or drag &amp; drop a .log, .txt, or .csv file..."
+              >2026-12-11T10:15:30Z INFO  auth-service user=alice status=200 latency=14ms
+2026-12-11T10:15:31Z WARN  api-gateway  user=bob   status=429 latency=82ms
+2026-12-11T10:15:32Z ERROR db-proxy     user=carol status=500 latency=410ms
+Healthcheck OK</textarea>
+            </div>
+            <div class="input-footer">
+              <span id="input-counter" class="input-counter">4 lines · 223 chars</span>
+              <span class="input-hint">Drop .log, .txt, .csv</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- (2) Regex Bar with Flag Toggles -->
+        <section class="panel" aria-labelledby="regex-panel-title">
+          <div class="panel-header">
+            <h2 id="regex-panel-title" class="panel-title">Regular Expression</h2>
+            <div class="flag-group" role="group" aria-label="Regex flags">
+              <button id="flag-i" class="flag-btn" type="button" aria-pressed="false" title="Case-insensitive (i)">i</button>
+              <button id="flag-m" class="flag-btn" type="button" aria-pressed="false" title="Multiline (m)">m</button>
+              <button id="flag-s" class="flag-btn" type="button" aria-pressed="false" title="DotAll (s)">s</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="regex-input-wrap">
+              <span class="regex-slash" aria-hidden="true">/</span>
+              <input
+                id="regex-input"
+                class="regex-input"
+                type="text"
+                spellcheck="false"
+                placeholder="Enter regex pattern, e.g. (?<timestamp>\S+)\s+(?<level>\w+)\s+(?<service>\S+)"
+                value="(?<timestamp>\S+)\s+(?<level>\w+)\s+(?<service>\S+)\s+user=(?<user>\w+)\s+status=(?<status>\d+)"
+              >
+              <span class="regex-slash" aria-hidden="true">/</span>
+              <span id="active-flags-display" class="active-flags-display">d</span>
+            </div>
+            <p id="regex-error" class="error-banner" role="alert" hidden></p>
+          </div>
+        </section>
+
+        <!-- (3) Pattern Breakdown Panel -->
+        <section class="panel" aria-labelledby="breakdown-panel-title">
+          <div class="panel-header">
+            <h2 id="breakdown-panel-title" class="panel-title">Pattern Breakdown</h2>
+            <span class="panel-hint">Capture groups</span>
+          </div>
+          <div class="panel-body breakdown-panel-body">
+            <div id="pattern-breakdown" class="breakdown-chips"></div>
+            <div id="breakdownList" class="breakdown-list-scroll"></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- Right Column: Metrics, Live Preview, Output Table -->
+      <section class="column-right">
+        <!-- (5) Metrics Bar -->
+        <section class="metrics-bar" aria-label="Extraction metrics">
+          <div class="metric-card">
+            <span class="metric-label">Total Lines</span>
+            <span id="metric-total" class="metric-value">4</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Matched</span>
+            <span id="metric-matched" class="metric-value metric-success">3</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Unmatched</span>
+            <span id="metric-unmatched" class="metric-value metric-muted">1</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Match Rate</span>
+            <span id="metric-rate" class="metric-value">75.0%</span>
+          </div>
+        </section>
+
+        <!-- (4) Live Preview Panel with Filter Tabs -->
+        <section class="panel" aria-labelledby="preview-panel-title">
+          <div class="panel-header">
+            <h2 id="preview-panel-title" class="panel-title">Live Preview</h2>
+            <div class="tab-group" role="tablist" aria-label="Line view filter">
+              <button id="tab-all" class="tab-btn is-active" type="button" role="tab" aria-selected="true">All</button>
+              <button id="tab-matched" class="tab-btn" type="button" role="tab" aria-selected="false">Matched</button>
+              <button id="tab-unmatched" class="tab-btn" type="button" role="tab" aria-selected="false">Unmatched</button>
+            </div>
+          </div>
+          <div id="preview-legend" class="preview-legend"></div>
+          <div id="live-preview" class="preview-scroll"></div>
+        </section>
+
+        <!-- (6) Output Table Panel with Search Box and Export Buttons -->
+        <section class="panel panel-table" aria-labelledby="table-panel-title">
+          <div class="panel-header">
+            <h2 id="table-panel-title" class="panel-title">Extracted Table</h2>
+            <div class="panel-controls">
+              <label for="table-search" class="sr-only">Search extracted rows</label>
+              <input
+                id="table-search"
+                class="search-input"
+                type="search"
+                placeholder="Filter rows..."
+              >
+              <button id="export-csv" class="btn btn-secondary btn-sm" type="button">Export CSV</button>
+              <button id="export-json" class="btn btn-secondary btn-sm" type="button">Export JSON</button>
+              <button id="copyJsonBtn" class="btn btn-secondary btn-sm" type="button">Copy JSON</button>
+              <span id="exportNote" class="export-note">Exports respect current search and sort</span>
+            </div>
+          </div>
+          <div class="table-subbar">
+            <span id="rowCountLabel" class="row-count-label">Showing 3 of 3 rows</span>
+            <div id="column-summary" class="column-summary">
+              <label for="columnSummarySelect" class="sr-only">Column Summary</label>
+              <select id="columnSummarySelect" class="select-input">
+                <option value="">Column summary...</option>
+              </select>
+              <span id="columnSummaryResult" class="column-summary-result"></span>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table id="results-table" class="data-table">
+              <thead id="results-thead"></thead>
+              <tbody id="results-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- (7) Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
